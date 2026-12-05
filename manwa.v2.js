@@ -4,11 +4,11 @@ class Manwa extends ComicSource {
 
   key = "manwa"
 
-  version = "1.1.0"
+  version = "1.1.1"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.2/manwa.v2.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.3/manwa.v2.js"
 
   settings = {
     domain: {
@@ -416,7 +416,12 @@ class Manwa extends ComicSource {
     },
 
     loadEp: async (comicId, epId) => {
-      const url = epId.startsWith("http") ? epId : this.baseUrl + epId
+      // Venera 传给 loadEp 的是 chapters 的 key，v2 里 key 已经是纯章节 id（如 31157321），
+      // 所以这里必须补回 /chapter/ 前缀，不能直接接在域名后面。
+      let url
+      if (epId.startsWith("http")) url = epId
+      else if (epId.startsWith("/chapter/")) url = this.baseUrl + epId
+      else url = this.baseUrl + "/chapter/" + epId
       const doc = await this.getDoc(url)
 
       // 正文图片：<img class="content-img lazy_img" src="占位图"
