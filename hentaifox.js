@@ -4,11 +4,11 @@ class Hentaifox extends ComicSource {
 
   key = "hentaifox"
 
-  version = "1.0.6"
+  version = "1.0.7"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/hentaifox.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.14/hentaifox.js"
 
   baseUrl = "https://hentaifox.wujiajun.ccwu.cc"
 
@@ -143,8 +143,11 @@ class Hentaifox extends ComicSource {
       if (!link) continue
       const img = item.querySelector("img")
       const cover = img ? (img.attributes["data-src"] || img.attributes["src"] || "") : ""
+      const href = link.attributes["href"] || ""
+      // id 统一用纯数字（复制 ID 得到 178980，而不是 /gallery/178980/）
+      const gm = /\/gallery\/(\d+)/.exec(href)
       result.push(new Comic({
-        id: link.attributes["href"],
+        id: gm ? gm[1] : href,
         title: titleLink ? titleLink.text.trim() : (img ? (img.attributes["alt"] || "") : ""),
         cover: cover,
         tags: [],
@@ -233,8 +236,10 @@ class Hentaifox extends ComicSource {
         const link = item.querySelector("a[href*='/gallery/']")
         const img = item.querySelector("img")
         if (!link) continue
+        const rhref = link.attributes["href"] || ""
+        const rgm = /\/gallery\/(\d+)/.exec(rhref)
         recommend.push(new Comic({
-          id: link.attributes["href"],
+          id: rgm ? rgm[1] : rhref,
           title: img ? (img.attributes["alt"] || "") : "",
           cover: img ? (img.attributes["data-src"] || img.attributes["src"] || "") : "",
           tags: [],
@@ -285,9 +290,9 @@ class Hentaifox extends ComicSource {
     link: {
       domains: ["hentaifox.com", "hentaifox.wujiajun.ccwu.cc"],
       linkToId: (url) => {
-        // /gallery/123/ 或 /g/123/ 都认
+        // /gallery/123/ 或 /g/123/ 都认，统一返回纯数字
         const m = /\/gallery\/(\d+)/.exec(url) || /\/g\/(\d+)/.exec(url)
-        if (m) return `/gallery/${m[1]}/`
+        if (m) return m[1]
         return null
       },
     },

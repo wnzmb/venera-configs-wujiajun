@@ -4,11 +4,11 @@ class Imhentai extends ComicSource {
 
   key = "imhentai"
 
-  version = "1.0.2"
+  version = "1.0.3"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/imhentai.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.14/imhentai.js"
 
   // 直连站，不需要 Worker / 密码门
   baseUrl = "https://imhentai.to"
@@ -27,9 +27,11 @@ class Imhentai extends ComicSource {
       seen[href] = true
 
       const title = (img.attributes["alt"] || "").trim()
+      const gm = /\/g\/(\d+)/.exec(href)
       result.push(
         new Comic({
-          id: href,
+          // id 统一用纯数字（复制 ID 得到 372321，而不是 /g/372321/）
+          id: gm ? gm[1] : href,
           title: title || href,
           cover: img.attributes["data-src"] || img.attributes["src"] || "",
           tags: [],
@@ -92,8 +94,10 @@ class Imhentai extends ComicSource {
 
   comic = {
     loadInfo: async (id) => {
-      // 允许直接输入纯数字画廊 id（站点详情页是 /g/<id>/）
-      if (/^\d+$/.test(String(id))) id = `/g/${id}/`
+      // id 现在是纯数字；也兼容旧记录里的 /g/<id>/ 路径和完整 URL
+      const raw = String(id)
+      const gid = (/\/g\/(\d+)/.exec(raw) || /^(\d+)$/.exec(raw) || [])[1] || ""
+      if (gid) id = `/g/${gid}/`
       let url = id.startsWith("http") ? id : this.baseUrl + id
       const res = await Network.get(url, {})
       if (res.status !== 200) throw `Invalid status code: ${res.status}`
@@ -148,7 +152,7 @@ class Imhentai extends ComicSource {
         cover: cover,
         tags: tags,
         // Venera 传回 loadEp 的是 key，所以章节路径必须当 key、显示名当 value
-        chapters: { [id]: "全一话" },
+        chapters: { [gid ? `/g/${gid}/` : id]: "全一话" },
         recommend: [],
       })
     },
@@ -190,7 +194,7 @@ class Imhentai extends ComicSource {
       domains: ["imhentai.to", "imhentai.xxx"],
       linkToId: (url) => {
         const m = /\/g\/(\d+)/.exec(url) || /\/gallery\/(\d+)/.exec(url)
-        if (m) return `/g/${m[1]}/`
+        if (m) return m[1]
         return null
       },
     },

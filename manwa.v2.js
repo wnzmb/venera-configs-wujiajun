@@ -4,11 +4,11 @@ class Manwa extends ComicSource {
 
   key = "manwa"
 
-  version = "1.2.1"
+  version = "1.2.2"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/manwa.v2.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.14/manwa.v2.js"
 
   // 内置兜底线路：发布页拿不到候选时用它
   static FALLBACK_DOMAINS = ["manwarp.cc", "manwarv.cc", "manwart.cc", "manwaro.cc"]
@@ -343,9 +343,11 @@ class Manwa extends ComicSource {
       seen[href] = true
       const titleAttr = a.attributes["title"] || ""
       const imgAlt = img.attributes["alt"] || ""
+      const bm = /\/book\/(\d+)/.exec(href)
       result.push(
         new Comic({
-          id: href,
+          // id 统一用纯数字（复制 ID 得到 326968，而不是 /book/326968）
+          id: bm ? bm[1] : href,
           title: titleAttr.trim() || imgAlt.trim() || href,
           cover: this.pickImg(
             img.attributes["data-home-src"],
@@ -542,8 +544,10 @@ class Manwa extends ComicSource {
 
   comic = {
     loadInfo: async (id) => {
-      // 允许直接输入纯数字漫画 id（站点详情页是 /book/<id>）
-      if (/^\d+$/.test(String(id))) id = `/book/${id}`
+      // id 现在是纯数字；也兼容旧记录里的 /book/<id> 路径和完整 URL
+      const raw = String(id)
+      const bid = (/\/book\/(\d+)/.exec(raw) || /^(\d+)$/.exec(raw) || [])[1] || ""
+      if (bid) id = `/book/${bid}`
       const url = id.startsWith("http") ? id : this.baseUrl + id
       const doc = await this.getDoc(url)
 
@@ -686,7 +690,7 @@ class Manwa extends ComicSource {
       domains: ["manwarp.cc", "manwarv.cc", "manwart.cc", "manwaro.cc"],
       linkToId: (url) => {
         const m = /\/book\/(\d+)/.exec(url)
-        if (m) return `/book/${m[1]}`
+        if (m) return m[1]
         return null
       },
     },

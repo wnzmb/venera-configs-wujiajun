@@ -11,7 +11,7 @@
 Venera → 设置 → 漫画源 → 添加源仓库，填：
 
 ```
-https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/index.json
+https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.14/index.json
 ```
 
 > jsDelivr 对 `@main` 有缓存（最长 12 小时），所以用**版本 tag**。更新时会打新 tag。
@@ -25,11 +25,11 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/index.json
 | nhentai | 1.1.6 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…`；**支持账号+密码登录**（gate cookie 过期自动重登）；**数字/nh 前缀/id 直达 + 链接直达（含反代域）**；阅读复用详情页 pages，429 时改走 HTML |
 | E-Hentai | 1.2.5 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…`；**支持密码门登录**（gate cookie 过期自动重登）；链接直达支持原站/ex 站/反代域（id 带 token，无法纯数字直达） |
 | Hitomi | 1.1.8 | 反代 | CDN 走 `/cdn-proxy/<host>/…`；**支持密码门登录**（gate cookie 过期自动重登）；页图统一取 **webp**（avif 大图在部分设备解码失败）；**支持 id 直达**（纯数字 id，或粘贴 `hitomi.la` / 反代域名的详情页链接） |
-| Hentaifox | 1.0.6 | 反代 | **搜索走 `/search/?q=`**；**数字 id 直达 + 链接直达（含反代域）**；详情页含全部页图，页号可推导；**支持密码门登录**（gate cookie 30 天到期后自动用存好的密码重登，源设置里也有「Worker 访问密码」输入框）；图片域名 `hentaifoxcd.com` 也走代理 |
+| Hentaifox | 1.0.7 | 反代 | **搜索走 `/search/?q=`**；**id 为纯数字（复制 ID 得 178980）+ 数字直达 + 链接直达（含反代域）**；详情页含全部页图，页号可推导；**支持密码门登录**（gate cookie 30 天到期后自动用存好的密码重登，源设置里也有「Worker 访问密码」输入框）；图片域名 `hentaifoxcd.com` 也走代理 |
 | HentaiRead | 1.2.3 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图；**支持密码门登录**（gate cookie 过期自动重登，源设置里也有「Worker 访问密码」输入框）；链接直达（id 是英文 slug，无纯数字直达） |
-| 漫蛙 | 1.2.1 | 直连 | 首页分区 + 分类筛选；**域名列表自动刷新**（发布页 `fuwbp.cc/mw666` → 内容校验，可手动点刷新/启动刷新）；图床从页面 `current_img_prefix` 自动取，不再手填；正文图 **AES-128-CBC 解密**后播放；**数字 id 直达 + 链接直达** |
-| 3Hentai | 1.0.3 | 直连 | `3hentai.to`；详情页含全部页缩略图，去掉文件名里的 `t` 即全尺寸；**修复章节 key/value 写反**；**数字 id 直达 + 链接直达** |
-| IMHentai | 1.0.2 | 直连 | `imhentai.to`；同上，图片在 `supercdn.site/galleries/<mid>/`；**修复章节 key/value 写反**；**数字 id 直达 + 链接直达** |
+| 漫蛙 | 1.2.2 | 直连 | 首页分区 + 分类筛选；**域名列表自动刷新**（发布页 `fuwbp.cc/mw666` → 内容校验，可手动点刷新/启动刷新）；图床从页面 `current_img_prefix` 自动取，不再手填；正文图 **AES-128-CBC 解密**后播放；**id 为纯数字 + 数字直达 + 链接直达** |
+| 3Hentai | 1.0.4 | 直连 | `3hentai.to`；详情页含全部页缩略图，去掉文件名里的 `t` 即全尺寸；**修复章节 key/value 写反**；**id 为纯数字 + 数字直达 + 链接直达** |
+| IMHentai | 1.0.3 | 直连 | `imhentai.to`；同上，图片在 `supercdn.site/galleries/<mid>/`；**修复章节 key/value 写反**；**id 为纯数字 + 数字直达 + 链接直达** |
 
 ## 登录（前 5 个反代源，一次性）
 
@@ -116,6 +116,12 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/index.json
     hentairead 加了 `link`（它是 `/hentai/<slug>/`，没有数字 id，做不了纯数字直达）；
     nhentai / ehentai 的 `link.domains` 补上自建反代域，粘贴自己的反代链接现在也能识别
     （ehentai 的 `linkToId` 正则同时改成不限 host，因为它要带 token，只能靠链接）。
+16. **四个源的 `comic.id` 从「路径」改成「纯数字」（v1.7.14）**：Venera 的「Copy ID」是原样复制 `comic.id`
+    （`lib/pages/comic_details_page/actions.dart`），而 hentaifox / imhentai / 3hentai / 漫蛙 原本把
+    `/gallery/178980/` 这类路径当 id，导致复制出来不是数字，粘回搜索框也匹配不上 `idMatch`。
+    现在 `parseCards` 从 href 抽出数字当 id（复制 ID 得 `178980`），`loadInfo` 把数字补回路径，
+    同时**兼容旧的路径 id 和完整 URL**——已收藏、已下载、历史记录里的老 id 仍然能打开，不会丢数据。
+    章节 key（`/g/<id>/`、`/d/<id>/`）保持路径形态，`loadEp` 不用改。
 
 ## 不可用的站
 
