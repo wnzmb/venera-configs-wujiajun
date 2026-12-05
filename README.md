@@ -11,7 +11,7 @@
 Venera → 设置 → 漫画源 → 添加源仓库，填：
 
 ```
-https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.9/index.json
+https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.10/index.json
 ```
 
 > jsDelivr 对 `@main` 有缓存（最长 12 小时），所以用**版本 tag**。更新时会打新 tag。
@@ -25,7 +25,7 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.9/index.json
 | nhentai | 1.1.4 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…`；**支持账号+密码登录**；阅读复用详情页 pages，429 时改走 HTML |
 | E-Hentai | 1.2.3 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…`；**支持密码门登录** |
 | Hitomi | 1.1.7 | 反代 | CDN 走 `/cdn-proxy/<host>/…`；**支持密码门登录**；页图统一取 **webp**（avif 大图在部分设备解码失败）；**支持 id 直达**（纯数字 id，或粘贴 `hitomi.la` / 反代域名的详情页链接） |
-| Hentaifox | 1.0.2 | 反代 | 详情页含全部页图，页号可推导；**支持密码门登录**；图片域名 `hentaifoxcd.com` 也走代理 |
+| Hentaifox | 1.0.3 | 反代 | 详情页含全部页图，页号可推导；**支持密码门登录**（gate cookie 30 天到期后自动用存好的密码重登）；图片域名 `hentaifoxcd.com` 也走代理 |
 | HentaiRead | 1.2.1 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图；**支持密码门登录** |
 | 漫蛙 | 1.2.0 | 直连 | 首页分区 + 分类筛选；**域名列表自动刷新**（发布页 `fuwbp.cc/mw666` → 内容校验，可手动点刷新/启动刷新）；图床从页面 `current_img_prefix` 自动取，不再手填；正文图 **AES-128-CBC 解密**后播放 |
 | 3Hentai | 1.0.2 | 直连 | `3hentai.to`；详情页含全部页缩略图，去掉文件名里的 `t` 即全尺寸；**修复章节 key/value 写反** |
@@ -96,6 +96,11 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.9/index.json
     Venera 的取图逻辑是「下载完 → 写磁盘缓存 → 再解码」，解码失败删的 key 和写缓存用的 key 不一致，
     所以一旦某次下载不完整（弱网被截断），坏字节会一直留在缓存里，重试反复读同一份 → 表现为个别页永久报错、
     点重试还一直转圈。对策：在 App 设置里清一次图片缓存（或删掉该书缓存重开）再试。
+12. **hentaifox 满 30 天后突然全站 401（v1.7.10 修复）**：Worker 的 gate cookie 是 `<过期时间戳>.<HMAC>`，
+    `GATE_TTL` 恰好 30 天。源以前只判断「有没有 cookie」，不看它是否过期，所以 Cookie 到期后仍一直带着死 cookie 请求，
+    Worker 对接口返回 `401 Unauthorized`（12 字节纯文本），看起来就像站点坏了。实测同一时刻：带旧 cookie → 401，
+    `POST /__auth` 拿到新 cookie → 搜索页 200（52 条结果）。现在源会解析 cookie 里的过期时间，
+    发现过期就用存着的密码重登；页面请求再兜一层「401 → 重登 → 重试一次」，密码失效才提示去源设置重新登录。
 
 ## 不可用的站
 
