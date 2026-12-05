@@ -11,7 +11,7 @@
 Venera → 设置 → 漫画源 → 添加源仓库，填：
 
 ```
-https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.4/index.json
+https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.5/index.json
 ```
 
 > jsDelivr 对 `@main` 有缓存（最长 12 小时），所以用**版本 tag**。更新时会打新 tag。
@@ -25,11 +25,11 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.4/index.json
 | nhentai | 1.1.2 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…` |
 | E-Hentai | 1.2.2 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…` |
 | Hitomi | 1.1.4 | 反代 | CDN 走 `/cdn-proxy/<host>/…` |
-| Hentaifox | 1.0.0 | 反代 | 详情页含全部页图，页号可推导 |
+| Hentaifox | 1.0.1 | 反代 | 详情页含全部页图，页号可推导；**修复章节 key/value 写反导致读图 404** |
 | HentaiRead | 1.2.0 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图 |
 | 漫蛙 | 1.2.0 | 直连 | 首页分区 + 分类筛选；**域名列表自动刷新**（发布页 `fuwbp.cc/mw666` → 内容校验，可手动点刷新/启动刷新）；图床从页面 `current_img_prefix` 自动取，不再手填；正文图 **AES-128-CBC 解密**后播放 |
-| 3Hentai | 1.0.1 | 直连 | `3hentai.to`；详情页含全部页缩略图，去掉文件名里的 `t` 即全尺寸 |
-| IMHentai | 1.0.0 | 直连 | `imhentai.to`；同上，图片在 `supercdn.site/galleries/<mid>/` |
+| 3Hentai | 1.0.2 | 直连 | `3hentai.to`；详情页含全部页缩略图，去掉文件名里的 `t` 即全尺寸；**修复章节 key/value 写反** |
+| IMHentai | 1.0.1 | 直连 | `imhentai.to`；同上，图片在 `supercdn.site/galleries/<mid>/`；**修复章节 key/value 写反** |
 
 ## 登录（前 5 个反代源，一次性）
 
@@ -65,6 +65,10 @@ Venera 的 `Network.post` 传不了二进制 body，源里的自动登录会 401
 7. **`key` 不能以数字开头**：Venera 解析完源后会执行 `ComicSource.sources.$key = this['temp']`，
    key 写成 `3hentai` 就变成 `ComicSource.sources.3hentai`，QuickJS 直接报
    `SyntaxError: invalid number literal at <eval>:1:1`（添加源时就会失败）。所以 3Hentai 源的 key 是 **`threehentai`**。
+8. **`chapters` 的 key 必须是 `loadEp` 能用的路径**：Venera 传回 `loadEp(comicId, epId)` 的是 map 的 **key**，
+   不是 value。写成 `{ "全一话": "/d/123/" }` 会让阅读器去请求 `https://3hentai.to全一话`（URL 里直接是中文，
+   报 `RhttpConnectionException`）。正确写法是 `{ "/d/123/": "全一话" }`，显示名放 value。
+   3hentai / imhentai / hentaifox 三个源此前都写反了，v1.7.5 一起修。
 
 ## 不可用的站
 

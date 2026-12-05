@@ -4,11 +4,11 @@ class Hentaifox extends ComicSource {
 
   key = "hentaifox"
 
-  version = "1.0.0"
+  version = "1.0.1"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.2.0/hentaifox.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.5/hentaifox.js"
 
   baseUrl = "https://hentaifox.wujiajun.ccwu.cc"
 
@@ -132,7 +132,8 @@ class Hentaifox extends ComicSource {
 
       const m = url.match(/\/gallery\/(\d+)/)
       const chapters = {}
-      if (m) chapters["全一话"] = `/g/${m[1]}/`
+      // Venera 传回 loadEp 的是 key，所以章节路径必须当 key、显示名当 value
+      if (m) chapters[`/g/${m[1]}/`] = "全一话"
 
       const recommend = []
       for (const item of doc.querySelectorAll(".related_galleries .thumb, .related .thumb")) {

@@ -4,11 +4,11 @@ class Imhentai extends ComicSource {
 
   key = "imhentai"
 
-  version = "1.0.0"
+  version = "1.0.1"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.0/imhentai.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.5/imhentai.js"
 
   // 直连站，不需要 Worker / 密码门
   baseUrl = "https://imhentai.to"
@@ -145,7 +145,8 @@ class Imhentai extends ComicSource {
         title: title,
         cover: cover,
         tags: tags,
-        chapters: { "全一话": id },
+        // Venera 传回 loadEp 的是 key，所以章节路径必须当 key、显示名当 value
+        chapters: { [id]: "全一话" },
         recommend: [],
       })
     },

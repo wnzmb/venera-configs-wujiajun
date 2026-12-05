@@ -5,11 +5,11 @@ class ThreeHentai extends ComicSource {
   // key 不能以数字开头：Venera 会拼成 ComicSource.sources.$key 再执行 JS
   key = "threehentai"
 
-  version = "1.0.1"
+  version = "1.0.2"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.1/3hentai.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.5/3hentai.js"
 
   // 直连站，不需要 Worker / 密码门
   baseUrl = "https://3hentai.to"
@@ -137,7 +137,8 @@ class ThreeHentai extends ComicSource {
         title: title,
         cover: cover,
         tags: tags,
-        chapters: { "全一话": id },
+        // Venera 传回 loadEp 的是 key，所以章节路径必须当 key、显示名当 value
+        chapters: { [id]: "全一话" },
         recommend: [],
       })
     },
