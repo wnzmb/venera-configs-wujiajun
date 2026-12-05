@@ -558,24 +558,32 @@ async function get_image_srcs(files) {
   const real_full_path_from_hash = (hash) => {
     return hash.replace(/^.*(..)(.)$/, "$2/$1/" + hash);
   };
-  return files.map((image) => url_from_url_from_hash(0, image, "avif"));
+  /*
+   * 一律取 webp，不要 avif。
+   * hitomi 同一张图同时提供两种：avif 在 aN 主机、webp 在 wN 主机，路径里的
+   * gg.b / gg.s(hash) / hash 完全一样，只差主机首字母和扩展名。
+   * 实测大尺寸页（2079x2953 这类）的 avif 会被编码成 level 12，部分设备的
+   * 解码器直接拒绝 → 阅读页报 "Could not decompress image"；webp 从来没这问题。
+   */
+  return files.map((image) => url_from_url_from_hash(0, image, "webp"));
 }
 
 /**
  * 构建缩略图（small / big）URL
+ * 同样走 webp（avif 在大尺寸页上有解码兼容问题，见 get_image_srcs 的注释）
  * @param {string} hash 64 位文件哈希
  * @param {boolean} bigTn 是否返回大缩略图
  * @returns {string}
  */
 function get_thumbnail_url_from_hash(hash, bigTn) {
   return (
-    cdnPrefix + "atn." +
+    cdnPrefix + "tn." +
     domain2 +
     "/" +
-    `${bigTn ? "avifbigtn" : "avifsmalltn"}/${hash.slice(-1)}/${hash.slice(
+    `${bigTn ? "webpbigtn" : "webpsmalltn"}/${hash.slice(-1)}/${hash.slice(
       -3,
       -1
-    )}/${hash}.avif`
+    )}/${hash}.webp`
   );
 }
 
@@ -1086,12 +1094,12 @@ class Hitomi extends ComicSource {
   // unique id of the source
   key = "hitomi";
 
-  version = "1.1.5";
+  version = "1.1.6";
 
   minAppVersion = "1.4.6";
 
   // update url
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.6/hitomi.js";
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.8/hitomi.js";
 
   galleryCache = [];
   categoryResultCache = undefined;
@@ -1605,6 +1613,13 @@ class Hitomi extends ComicSource {
         headers: {
           referer: refererUrl,
         },
+        // webp 基本都有；万一某本只有 avif，退回去再试一次（avif 能不能解看设备）
+        onLoadFailed: () => ({
+          url: url.replace(/(\/cdn-proxy\/)w(\d*)\.gold/, "$1a$2.gold").replace(/\.webp$/, ".avif"),
+          headers: {
+            referer: refererUrl,
+          },
+        }),
       };
     },
     /**

@@ -11,7 +11,7 @@
 Venera → 设置 → 漫画源 → 添加源仓库，填：
 
 ```
-https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.7/index.json
+https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.8/index.json
 ```
 
 > jsDelivr 对 `@main` 有缓存（最长 12 小时），所以用**版本 tag**。更新时会打新 tag。
@@ -24,7 +24,7 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.7/index.json
 |---|---|---|---|
 | nhentai | 1.1.4 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…`；**支持账号+密码登录**；阅读复用详情页 pages，429 时改走 HTML |
 | E-Hentai | 1.2.3 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…`；**支持密码门登录** |
-| Hitomi | 1.1.5 | 反代 | CDN 走 `/cdn-proxy/<host>/…`；**支持密码门登录** |
+| Hitomi | 1.1.6 | 反代 | CDN 走 `/cdn-proxy/<host>/…`；**支持密码门登录**；页图统一取 **webp**（avif 大图在部分设备解码失败） |
 | Hentaifox | 1.0.2 | 反代 | 详情页含全部页图，页号可推导；**支持密码门登录**；图片域名 `hentaifoxcd.com` 也走代理 |
 | HentaiRead | 1.2.1 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图；**支持密码门登录** |
 | 漫蛙 | 1.2.0 | 直连 | 首页分区 + 分类筛选；**域名列表自动刷新**（发布页 `fuwbp.cc/mw666` → 内容校验，可手动点刷新/启动刷新）；图床从页面 `current_img_prefix` 自动取，不再手填；正文图 **AES-128-CBC 解密**后播放 |
@@ -82,6 +82,13 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.7/index.json
    对策：① 阅读时**复用详情页已拿到的 `pages`**（内存缓存 10 分钟），正常情况下点进阅读不再打接口；
    ② 429 时退到 `/g/<id>/` 页面，从内嵌 SvelteKit 数据里抠 `pages`；③ Worker 侧对 429 连试 3 次换出口。
    **图片（`/i/`、`/t/`）不受这个限制**，实测 30 并发全 200。
+10. **hitomi 的 `Could not decompress image` 是 avif 的锅（v1.7.8 起改 webp）**：hitomi 同一张图同时提供
+    avif（`aN.gold-usergeneratedcontent.net/<gg.b><gg.s>/<hash>.avif`）和 webp（`wN.…/<同路径>.webp`），
+    但**大尺寸页的 avif 会被编码成 AV1 level 12**（`av1C` 第二字节 `0c`），部分设备的解码器直接拒绝，
+    表现为整页 `Exception: Could not decompress image`；同一本书里 1044x1500 这种小页是 level 8，就能正常显示——
+    所以会出现「有的能看有的不能」。整本 2079x2953 的书则整本报错。源里统一改取 webp 可完全避开；
+    `onImageLoad` 的 `onLoadFailed` 保留 avif 兜底（极端情况下某本只有 avif）。
+    实测 4215964（全 2079x2953，全 level 12）改前整本失败、改后 webp 8/8 页 200；3565274 同理。
 
 ## 不可用的站
 
