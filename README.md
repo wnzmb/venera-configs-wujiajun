@@ -11,7 +11,7 @@
 Venera → 设置 → 漫画源 → 添加源仓库，填：
 
 ```
-https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.8/index.json
+https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.9/index.json
 ```
 
 > jsDelivr 对 `@main` 有缓存（最长 12 小时），所以用**版本 tag**。更新时会打新 tag。
@@ -24,7 +24,7 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.8/index.json
 |---|---|---|---|
 | nhentai | 1.1.4 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…`；**支持账号+密码登录**；阅读复用详情页 pages，429 时改走 HTML |
 | E-Hentai | 1.2.3 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…`；**支持密码门登录** |
-| Hitomi | 1.1.6 | 反代 | CDN 走 `/cdn-proxy/<host>/…`；**支持密码门登录**；页图统一取 **webp**（avif 大图在部分设备解码失败） |
+| Hitomi | 1.1.7 | 反代 | CDN 走 `/cdn-proxy/<host>/…`；**支持密码门登录**；页图统一取 **webp**（avif 大图在部分设备解码失败）；**支持 id 直达**（纯数字 id，或粘贴 `hitomi.la` / 反代域名的详情页链接） |
 | Hentaifox | 1.0.2 | 反代 | 详情页含全部页图，页号可推导；**支持密码门登录**；图片域名 `hentaifoxcd.com` 也走代理 |
 | HentaiRead | 1.2.1 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图；**支持密码门登录** |
 | 漫蛙 | 1.2.0 | 直连 | 首页分区 + 分类筛选；**域名列表自动刷新**（发布页 `fuwbp.cc/mw666` → 内容校验，可手动点刷新/启动刷新）；图床从页面 `current_img_prefix` 自动取，不再手填；正文图 **AES-128-CBC 解密**后播放 |
@@ -89,6 +89,13 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.8/index.json
     所以会出现「有的能看有的不能」。整本 2079x2953 的书则整本报错。源里统一改取 webp 可完全避开；
     `onImageLoad` 的 `onLoadFailed` 保留 avif 兜底（极端情况下某本只有 avif）。
     实测 4215964（全 2079x2953，全 level 12）改前整本失败、改后 webp 8/8 页 200；3565274 同理。
+11. **改 webp 后仍有个别页报错，先怀疑端上缓存而不是源（v1.7.9 记录）**：4378214（Ayakashi Enishi 2，183 页
+    2029x2880）在 1.1.6 下有 126/129/151/169 附近几页报 `Could not decompress image`。服务端把这几页逐页复测：
+    `wN.gold-usergeneratedcontent.net/…webp` 全部 200、content-length 与实际字节吻合、连拉 3 次 md5 完全一致、
+    ImageMagick 识别为 `WEBP 2029x2880` 正常，且与相邻能看的页尺寸/参数无差别 —— **源和 Worker 侧没有坏数据**。
+    Venera 的取图逻辑是「下载完 → 写磁盘缓存 → 再解码」，解码失败删的 key 和写缓存用的 key 不一致，
+    所以一旦某次下载不完整（弱网被截断），坏字节会一直留在缓存里，重试反复读同一份 → 表现为个别页永久报错、
+    点重试还一直转圈。对策：在 App 设置里清一次图片缓存（或删掉该书缓存重开）再试。
 
 ## 不可用的站
 

@@ -1094,12 +1094,12 @@ class Hitomi extends ComicSource {
   // unique id of the source
   key = "hitomi";
 
-  version = "1.1.6";
+  version = "1.1.7";
 
   minAppVersion = "1.4.6";
 
   // update url
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.8/hitomi.js";
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.9/hitomi.js";
 
   galleryCache = [];
   categoryResultCache = undefined;
@@ -1683,25 +1683,32 @@ class Hitomi extends ComicSource {
       };
     },
     /**
+     * [Optional] 纯数字直接当 gallery id（App 里搜到一个 id 会直接跳详情，不用先搜索）
+     */
+    idMatch: "^(\\d{2,9})$",
+
+    /**
      * [Optional] Handle links
      */
     link: {
       /**
        * set accepted domains
        */
-      domains: ["hitomi.la"],
+      domains: ["hitomi.la", "hitomi.wujiajun.ccwu.cc"],
       /**
        * parse url to comic id
        * @param url {string}
        * @returns {string | null}
        */
       linkToId: (url) => {
-        const reg = /https:\/\/hitomi\.la\/\w+\/[^\/]+-(\d+)\.html/;
-        const r = reg.exec(url);
+        // 三种都认：/galleries/123.html、/<分类>/<slug>-123.html、以及任意以 -123.html 结尾的路径
+        const reg = /(?:^|[\/-])(\d{2,9})(?:\.html)?(?:[?#].*)?$/;
+        const galleryPath = /\/galleries\/(\d{2,9})\.html/.exec(url);
+        const r = galleryPath || reg.exec(url.replace(/[?#].*$/, ""));
         if (r) {
           return r[1];
         } else {
-          throw new Error("Invalid gallery url of hitomi.la");
+          throw new Error("Invalid gallery url of hitomi");
         }
       },
     },
