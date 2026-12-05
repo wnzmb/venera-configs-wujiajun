@@ -4,11 +4,11 @@ class HentaiRead extends ComicSource {
 
   key = "hentairead"
 
-  version = "1.2.2"
+  version = "1.2.3"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.11/hentairead.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/hentairead.js"
 
   baseUrl = "https://hentairead.wujiajun.ccwu.cc"
 
@@ -272,6 +272,18 @@ class HentaiRead extends ComicSource {
       }
       if (!images.length) throw "no images found"
       return { images }
+    },
+
+    // 详情页 id 是英文 slug（/hentai/<slug>/），没有纯数字 id，所以只做链接识别
+    link: {
+      domains: ["hentairead.com", "hentairead.wujiajun.ccwu.cc"],
+      linkToId: (url) => {
+        const m = /\/hentai\/[^?#]+/.exec(url)
+        if (!m) return null
+        let path = m[0]
+        if (!path.endsWith("/")) path += "/"
+        return path
+      },
     },
 
     enableTagsTranslate: false,

@@ -5,11 +5,11 @@ class ThreeHentai extends ComicSource {
   // key 不能以数字开头：Venera 会拼成 ComicSource.sources.$key 再执行 JS
   key = "threehentai"
 
-  version = "1.0.2"
+  version = "1.0.3"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.5/3hentai.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/3hentai.js"
 
   // 直连站，不需要 Worker / 密码门
   baseUrl = "https://3hentai.to"
@@ -85,6 +85,8 @@ class ThreeHentai extends ComicSource {
 
   comic = {
     loadInfo: async (id) => {
+      // 允许直接输入纯数字画廊 id（站点详情页是 /d/<id>/）
+      if (/^\d+$/.test(String(id))) id = `/d/${id}/`
       let url = id.startsWith("http") ? id : this.baseUrl + id
       const res = await Network.get(url, {})
       if (res.status !== 200) throw `Invalid status code: ${res.status}`
@@ -171,6 +173,18 @@ class ThreeHentai extends ComicSource {
         images.push(it.url)
       }
       return { images }
+    },
+
+    // 纯数字当画廊 id 直接跳详情
+    idMatch: "^(\\d{3,9})$",
+
+    link: {
+      domains: ["3hentai.to", "3hentai.net"],
+      linkToId: (url) => {
+        const m = /\/d\/(\d+)/.exec(url) || /\/gallery\/(\d+)/.exec(url)
+        if (m) return `/d/${m[1]}/`
+        return null
+      },
     },
 
     enableTagsTranslate: false,

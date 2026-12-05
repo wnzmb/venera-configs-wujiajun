@@ -4,11 +4,11 @@ class Manwa extends ComicSource {
 
   key = "manwa"
 
-  version = "1.2.0"
+  version = "1.2.1"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.4/manwa.v2.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/manwa.v2.js"
 
   // 内置兜底线路：发布页拿不到候选时用它
   static FALLBACK_DOMAINS = ["manwarp.cc", "manwarv.cc", "manwart.cc", "manwaro.cc"]
@@ -542,6 +542,8 @@ class Manwa extends ComicSource {
 
   comic = {
     loadInfo: async (id) => {
+      // 允许直接输入纯数字漫画 id（站点详情页是 /book/<id>）
+      if (/^\d+$/.test(String(id))) id = `/book/${id}`
       const url = id.startsWith("http") ? id : this.baseUrl + id
       const doc = await this.getDoc(url)
 
@@ -674,6 +676,19 @@ class Manwa extends ComicSource {
       }
       if (!images.length) throw "no images found"
       return { images }
+    },
+
+    // 纯数字当漫画 id 直接跳详情
+    idMatch: "^(\\d{3,9})$",
+
+    link: {
+      // 域名会轮换，这里把内置备用域全列上（新增域名需同步）
+      domains: ["manwarp.cc", "manwarv.cc", "manwart.cc", "manwaro.cc"],
+      linkToId: (url) => {
+        const m = /\/book\/(\d+)/.exec(url)
+        if (m) return `/book/${m[1]}`
+        return null
+      },
     },
 
     enableTagsTranslate: false,

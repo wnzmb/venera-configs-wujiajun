@@ -11,7 +11,7 @@
 Venera → 设置 → 漫画源 → 添加源仓库，填：
 
 ```
-https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.12/index.json
+https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/index.json
 ```
 
 > jsDelivr 对 `@main` 有缓存（最长 12 小时），所以用**版本 tag**。更新时会打新 tag。
@@ -22,14 +22,14 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.12/index.json
 
 | 源 | 版本 | 类型 | 说明 |
 |---|---|---|---|
-| nhentai | 1.1.5 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…`；**支持账号+密码登录**（gate cookie 过期自动重登）；阅读复用详情页 pages，429 时改走 HTML |
-| E-Hentai | 1.2.4 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…`；**支持密码门登录**（gate cookie 过期自动重登） |
+| nhentai | 1.1.6 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…`；**支持账号+密码登录**（gate cookie 过期自动重登）；**数字/nh 前缀/id 直达 + 链接直达（含反代域）**；阅读复用详情页 pages，429 时改走 HTML |
+| E-Hentai | 1.2.5 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…`；**支持密码门登录**（gate cookie 过期自动重登）；链接直达支持原站/ex 站/反代域（id 带 token，无法纯数字直达） |
 | Hitomi | 1.1.8 | 反代 | CDN 走 `/cdn-proxy/<host>/…`；**支持密码门登录**（gate cookie 过期自动重登）；页图统一取 **webp**（avif 大图在部分设备解码失败）；**支持 id 直达**（纯数字 id，或粘贴 `hitomi.la` / 反代域名的详情页链接） |
-| Hentaifox | 1.0.5 | 反代 | **搜索走 `/search/?q=`**；详情页含全部页图，页号可推导；**支持密码门登录**（gate cookie 30 天到期后自动用存好的密码重登，源设置里也有「Worker 访问密码」输入框）；图片域名 `hentaifoxcd.com` 也走代理 |
-| HentaiRead | 1.2.2 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图；**支持密码门登录**（gate cookie 过期自动重登，源设置里也有「Worker 访问密码」输入框） |
-| 漫蛙 | 1.2.0 | 直连 | 首页分区 + 分类筛选；**域名列表自动刷新**（发布页 `fuwbp.cc/mw666` → 内容校验，可手动点刷新/启动刷新）；图床从页面 `current_img_prefix` 自动取，不再手填；正文图 **AES-128-CBC 解密**后播放 |
-| 3Hentai | 1.0.2 | 直连 | `3hentai.to`；详情页含全部页缩略图，去掉文件名里的 `t` 即全尺寸；**修复章节 key/value 写反** |
-| IMHentai | 1.0.1 | 直连 | `imhentai.to`；同上，图片在 `supercdn.site/galleries/<mid>/`；**修复章节 key/value 写反** |
+| Hentaifox | 1.0.6 | 反代 | **搜索走 `/search/?q=`**；**数字 id 直达 + 链接直达（含反代域）**；详情页含全部页图，页号可推导；**支持密码门登录**（gate cookie 30 天到期后自动用存好的密码重登，源设置里也有「Worker 访问密码」输入框）；图片域名 `hentaifoxcd.com` 也走代理 |
+| HentaiRead | 1.2.3 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图；**支持密码门登录**（gate cookie 过期自动重登，源设置里也有「Worker 访问密码」输入框）；链接直达（id 是英文 slug，无纯数字直达） |
+| 漫蛙 | 1.2.1 | 直连 | 首页分区 + 分类筛选；**域名列表自动刷新**（发布页 `fuwbp.cc/mw666` → 内容校验，可手动点刷新/启动刷新）；图床从页面 `current_img_prefix` 自动取，不再手填；正文图 **AES-128-CBC 解密**后播放；**数字 id 直达 + 链接直达** |
+| 3Hentai | 1.0.3 | 直连 | `3hentai.to`；详情页含全部页缩略图，去掉文件名里的 `t` 即全尺寸；**修复章节 key/value 写反**；**数字 id 直达 + 链接直达** |
+| IMHentai | 1.0.2 | 直连 | `imhentai.to`；同上，图片在 `supercdn.site/galleries/<mid>/`；**修复章节 key/value 写反**；**数字 id 直达 + 链接直达** |
 
 ## 登录（前 5 个反代源，一次性）
 
@@ -108,7 +108,14 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.12/index.json
 14. **hentaifox 搜索一直返回首页（v1.7.12 修复）**：源里原来拼的是 `/?s=<kw>&page=N`，那是 WordPress 的搜索形式，
     hentaifox 不认，直接吐首页（三个关键词返回的 HTML 全是同一份 46568 字节、52 个画廊，明显没搜索）。
     正确的搜索入口是 `/search/?q=<kw>&page=N`：实测 `naruto` 返回 40 条、分页 `1..N` 正常，`page=2` 结果与第一页不同；
+    正确的搜索入口是 `/search/?q=<kw>&page=N`：实测 `naruto` 返回 40 条、分页 `1..N` 正常，`page=2` 结果与第一页不同；
     `搜 不存在的词` 返回 0 条。搜索页 DOM 与首页一致（`.thumb` + `h2.g_title a`），解析函数不用改。
+15. **直达能力盘点与补齐（v1.7.13）**：只有 nhentai / hitomi 原本有 `idMatch`，ehentai 只有 `link`。
+    这次给 hentaifox（`/gallery/<id>/`）、imhentai（`/g/<id>/`）、3hentai（`/d/<id>/`）、manwa（`/book/<id>`）
+    都加了「数字 → 路径」的 `idMatch`（`loadInfo` 里判 `^\d+$` 自动补前缀）+ `link`；
+    hentairead 加了 `link`（它是 `/hentai/<slug>/`，没有数字 id，做不了纯数字直达）；
+    nhentai / ehentai 的 `link.domains` 补上自建反代域，粘贴自己的反代链接现在也能识别
+    （ehentai 的 `linkToId` 正则同时改成不限 host，因为它要带 token，只能靠链接）。
 
 ## 不可用的站
 

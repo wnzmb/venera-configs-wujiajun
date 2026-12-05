@@ -7,12 +7,12 @@ class Nhentai extends ComicSource {
     // unique id of the source
     key = "nhentai"
 
-    version = "1.1.5"
+    version = "1.1.6"
 
     minAppVersion = "1.0.0"
 
     // update url
-    url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.11/nhentai.js"
+    url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/nhentai.js"
 
     baseUrl = "https://nhentai.wujiajun.ccwu.cc"
     apiBaseUrl = "https://nhentai.wujiajun.ccwu.cc/api/v2"
@@ -1172,6 +1172,7 @@ class Nhentai extends ComicSource {
         link: {
             domains: [
                 'nhentai.net',
+                'nhentai.wujiajun.ccwu.cc',
             ],
             linkToId: (url) => {
                 let regex = /\/g\/(\d+)\/?$/g

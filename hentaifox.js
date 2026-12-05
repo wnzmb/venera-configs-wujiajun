@@ -4,11 +4,11 @@ class Hentaifox extends ComicSource {
 
   key = "hentaifox"
 
-  version = "1.0.5"
+  version = "1.0.6"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.12/hentaifox.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/hentaifox.js"
 
   baseUrl = "https://hentaifox.wujiajun.ccwu.cc"
 
@@ -204,6 +204,8 @@ class Hentaifox extends ComicSource {
     },
 
     loadInfo: async (id) => {
+      // 允许直接输入纯数字画廊 id
+      if (/^\d+$/.test(String(id))) id = `/gallery/${id}/`
       let url = id
       if (!url.startsWith("http")) url = this.baseUrl + url
       const res = await this.fetchHtml(url)
@@ -275,6 +277,19 @@ class Hentaifox extends ComicSource {
         images.push(first)
       }
       return { images }
+    },
+
+    // 纯数字当画廊 id 直接跳详情（App 搜索框会出「打开漫画」建议）
+    idMatch: "^(\\d{2,9})$",
+
+    link: {
+      domains: ["hentaifox.com", "hentaifox.wujiajun.ccwu.cc"],
+      linkToId: (url) => {
+        // /gallery/123/ 或 /g/123/ 都认
+        const m = /\/gallery\/(\d+)/.exec(url) || /\/g\/(\d+)/.exec(url)
+        if (m) return `/gallery/${m[1]}/`
+        return null
+      },
     },
 
     enableTagsTranslate: false,

@@ -7,12 +7,12 @@ class Ehentai extends ComicSource {
     // unique id of the source
     key = "ehentai"
 
-    version = "1.2.4"
+    version = "1.2.5"
 
     minAppVersion = "1.5.3"
 
     // update url
-    url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.11/ehentai.js"
+    url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/ehentai.js"
 
     /**
      * cached api key
@@ -1477,7 +1477,8 @@ class Ehentai extends ComicSource {
              */
             domains: [
                 'e-hentai.org',
-                'exhentai.org'
+                'exhentai.org',
+                'ehentai.wujiajun.ccwu.cc',
             ],
             /**
              * parse url to comic id
@@ -1488,10 +1489,11 @@ class Ehentai extends ComicSource {
                 if(url.includes('?')) {
                     url = url.split('?')[0]
                 }
-                let reg = RegExp("https?://(e-|ex)hentai.org/g/(\\d+)/(\\w+)/?$")
+                // 不限定 host：原站、ex 站、自建反代都认
+                let reg = RegExp("https?://[^/]+/g/(\\d+)/([0-9a-zA-Z]+)/?$")
                 let match = reg.exec(url)
                 if(match) {
-                    return `${this.baseUrl}/g/${match[2]}/${match[3]}/`
+                    return `${this.baseUrl}/g/${match[1]}/${match[2]}/`
                 }
                 return null
             }

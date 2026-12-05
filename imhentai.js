@@ -4,11 +4,11 @@ class Imhentai extends ComicSource {
 
   key = "imhentai"
 
-  version = "1.0.1"
+  version = "1.0.2"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.5/imhentai.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.13/imhentai.js"
 
   // 直连站，不需要 Worker / 密码门
   baseUrl = "https://imhentai.to"
@@ -92,6 +92,8 @@ class Imhentai extends ComicSource {
 
   comic = {
     loadInfo: async (id) => {
+      // 允许直接输入纯数字画廊 id（站点详情页是 /g/<id>/）
+      if (/^\d+$/.test(String(id))) id = `/g/${id}/`
       let url = id.startsWith("http") ? id : this.baseUrl + id
       const res = await Network.get(url, {})
       if (res.status !== 200) throw `Invalid status code: ${res.status}`
@@ -179,6 +181,18 @@ class Imhentai extends ComicSource {
         images.push(it.url)
       }
       return { images }
+    },
+
+    // 纯数字当画廊 id 直接跳详情
+    idMatch: "^(\\d{3,9})$",
+
+    link: {
+      domains: ["imhentai.to", "imhentai.xxx"],
+      linkToId: (url) => {
+        const m = /\/g\/(\d+)/.exec(url) || /\/gallery\/(\d+)/.exec(url)
+        if (m) return `/g/${m[1]}/`
+        return null
+      },
     },
 
     enableTagsTranslate: false,
