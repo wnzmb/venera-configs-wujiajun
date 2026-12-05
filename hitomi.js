@@ -1040,12 +1040,21 @@ class Hitomi extends ComicSource {
     gatePassword = ""
     gateCookie = ""
 
+    // gate cookie 形如 "<过期时间戳>.<HMAC>"，Worker 过期后一律回 401
+    gateExpired(cookie) {
+        const m = /(\d{9,})\./.exec(String(cookie || ""))
+        if (!m) return true
+        return Number(m[1]) * 1000 <= Date.now() + 60 * 1000
+    }
+
     async ensureGateFromJar() {
         try {
             const cookies = await Network.getCookies(this.baseUrl)
             for (const c of cookies || []) {
                 if (c && c.name && c.name.endsWith("_gate") && c.value) {
-                    this.gateCookie = c.name + "=" + c.value
+                    const v = c.name + "=" + c.value
+                    if (this.gateExpired(v)) continue
+                    this.gateCookie = v
                     return
                 }
             }
@@ -1072,7 +1081,10 @@ class Hitomi extends ComicSource {
     }
 
     async ensureGate() {
-        if (this.gateCookie) return
+        if (this.gateCookie) {
+            if (!this.gateExpired(this.gateCookie)) return
+            this.gateCookie = ""
+        }
         await this.ensureGateFromJar()
         if (this.gateCookie) return
         const pwd = this.loadData("gatePwd")
@@ -1094,12 +1106,12 @@ class Hitomi extends ComicSource {
   // unique id of the source
   key = "hitomi";
 
-  version = "1.1.7";
+  version = "1.1.8";
 
   minAppVersion = "1.4.6";
 
   // update url
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.9/hitomi.js";
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.11/hitomi.js";
 
   galleryCache = [];
   categoryResultCache = undefined;

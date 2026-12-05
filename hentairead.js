@@ -4,11 +4,11 @@ class HentaiRead extends ComicSource {
 
   key = "hentairead"
 
-  version = "1.2.1"
+  version = "1.2.2"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.6/hentairead.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.11/hentairead.js"
 
   baseUrl = "https://hentairead.wujiajun.ccwu.cc"
 
@@ -21,12 +21,21 @@ class HentaiRead extends ComicSource {
   // 成功后 gate cookie 进 App 的 cookie 罐，页面和图片请求都自动带上
   gateCookie = ""
 
+  // gate cookie 形如 "<过期时间戳>.<HMAC>"，Worker 过期后一律回 401
+  gateExpired(cookie) {
+    const m = /(\d{9,})\./.exec(String(cookie || ""))
+    if (!m) return true
+    return Number(m[1]) * 1000 <= Date.now() + 60 * 1000
+  }
+
   async syncGateFromJar() {
     try {
       const cookies = await Network.getCookies(this.baseUrl)
       for (const c of cookies || []) {
         if (c && c.name && c.name.endsWith("_gate") && c.value) {
-          this.gateCookie = c.name + "=" + c.value
+          const v = c.name + "=" + c.value
+          if (this.gateExpired(v)) continue
+          this.gateCookie = v
           return this.gateCookie
         }
       }
@@ -54,15 +63,38 @@ class HentaiRead extends ComicSource {
   }
 
   async ensureGate() {
-    if (this.gateCookie) return
+    if (this.gateCookie) {
+      if (!this.gateExpired(this.gateCookie)) return
+      this.gateCookie = ""
+    }
     await this.syncGateFromJar()
     if (this.gateCookie) return
     const pwd = this.loadData("gatePwd")
+      || (this.loadSetting && this.loadSetting("gatePassword"))
     if (pwd) {
       try {
         await this.loginGate(pwd)
       } catch (e) {}
     }
+  }
+
+  // 统一的页面请求：先保证 gate 有效；万一 cookie 被服务端判无效，401 时用存着的密码重登再试一次
+  async fetchHtml(url, headers) {
+    await this.ensureGate()
+    let res = await Network.get(url, headers || {})
+    if (res.status === 401 || res.status === 403) {
+      const pwd = this.loadData("gatePwd")
+        || (this.loadSetting && this.loadSetting("gatePassword"))
+      this.gateCookie = ""
+      if (pwd) {
+        try {
+          await this.loginGate(pwd)
+        } catch (e) {}
+      }
+      if (!this.gateCookie) throw "访问密码已过期，请到源设置里重新登录"
+      res = await Network.get(url, headers || {})
+    }
+    return res
   }
 
   async syncCookie() {
@@ -71,6 +103,14 @@ class HentaiRead extends ComicSource {
 
   imgHeaders() {
     return this.gateCookie ? { "Cookie": this.gateCookie } : {}
+  }
+
+  settings = {
+    gatePassword: {
+      title: "Worker 访问密码",
+      type: "input",
+      default: "",
+    },
   }
 
   account = {
@@ -145,8 +185,7 @@ class HentaiRead extends ComicSource {
       title: this.name,
       type: "multiPartPage",
       load: async () => {
-        await this.syncCookie()
-        const res = await Network.get(this.baseUrl + "/", {})
+        const res = await this.fetchHtml(this.baseUrl + "/")
         if (res.status !== 200) throw `Invalid status code: ${res.status}`
         const doc = new HtmlDocument(res.body)
         let comics = this.parseCards(doc)
@@ -158,9 +197,8 @@ class HentaiRead extends ComicSource {
 
   search = {
     load: async (keyword, options, page) => {
-      await this.syncCookie()
       const url = `${this.ajaxUrl}?action=quick_search&keyword=${encodeURIComponent(keyword)}`
-      const res = await Network.get(url, { "X-Requested-With": "XMLHttpRequest" })
+      const res = await this.fetchHtml(url, { "X-Requested-With": "XMLHttpRequest" })
       if (res.status !== 200) throw `Invalid status code: ${res.status}`
       const json = JSON.parse(res.body)
       const html = (json && json.data && json.data.searchMangaResults) || ""
@@ -182,10 +220,9 @@ class HentaiRead extends ComicSource {
     },
 
     loadInfo: async (id) => {
-      await this.syncCookie()
       let url = id
       if (!url.startsWith("http")) url = this.baseUrl + url
-      const res = await Network.get(url, {})
+      const res = await this.fetchHtml(url)
       if (res.status !== 200) throw `Invalid status code: ${res.status}`
       const doc = new HtmlDocument(res.body)
 
@@ -219,10 +256,9 @@ class HentaiRead extends ComicSource {
     },
 
     loadEp: async (comicId, epId) => {
-      await this.syncCookie()
       let url = comicId
       if (!url.startsWith("http")) url = this.baseUrl + url
-      const res = await Network.get(url, {})
+      const res = await this.fetchHtml(url)
       if (res.status !== 200) throw `Invalid status code: ${res.status}`
       const doc = new HtmlDocument(res.body)
 

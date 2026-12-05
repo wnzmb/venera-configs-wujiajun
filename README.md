@@ -11,7 +11,7 @@
 Venera → 设置 → 漫画源 → 添加源仓库，填：
 
 ```
-https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.10/index.json
+https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.11/index.json
 ```
 
 > jsDelivr 对 `@main` 有缓存（最长 12 小时），所以用**版本 tag**。更新时会打新 tag。
@@ -22,11 +22,11 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.10/index.json
 
 | 源 | 版本 | 类型 | 说明 |
 |---|---|---|---|
-| nhentai | 1.1.4 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…`；**支持账号+密码登录**；阅读复用详情页 pages，429 时改走 HTML |
-| E-Hentai | 1.2.3 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…`；**支持密码门登录** |
-| Hitomi | 1.1.7 | 反代 | CDN 走 `/cdn-proxy/<host>/…`；**支持密码门登录**；页图统一取 **webp**（avif 大图在部分设备解码失败）；**支持 id 直达**（纯数字 id，或粘贴 `hitomi.la` / 反代域名的详情页链接） |
-| Hentaifox | 1.0.3 | 反代 | 详情页含全部页图，页号可推导；**支持密码门登录**（gate cookie 30 天到期后自动用存好的密码重登）；图片域名 `hentaifoxcd.com` 也走代理 |
-| HentaiRead | 1.2.1 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图；**支持密码门登录** |
+| nhentai | 1.1.5 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…`；**支持账号+密码登录**（gate cookie 过期自动重登）；阅读复用详情页 pages，429 时改走 HTML |
+| E-Hentai | 1.2.4 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…`；**支持密码门登录**（gate cookie 过期自动重登） |
+| Hitomi | 1.1.8 | 反代 | CDN 走 `/cdn-proxy/<host>/…`；**支持密码门登录**（gate cookie 过期自动重登）；页图统一取 **webp**（avif 大图在部分设备解码失败）；**支持 id 直达**（纯数字 id，或粘贴 `hitomi.la` / 反代域名的详情页链接） |
+| Hentaifox | 1.0.4 | 反代 | 详情页含全部页图，页号可推导；**支持密码门登录**（gate cookie 30 天到期后自动用存好的密码重登，源设置里也有「Worker 访问密码」输入框）；图片域名 `hentaifoxcd.com` 也走代理 |
+| HentaiRead | 1.2.2 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图；**支持密码门登录**（gate cookie 过期自动重登，源设置里也有「Worker 访问密码」输入框） |
 | 漫蛙 | 1.2.0 | 直连 | 首页分区 + 分类筛选；**域名列表自动刷新**（发布页 `fuwbp.cc/mw666` → 内容校验，可手动点刷新/启动刷新）；图床从页面 `current_img_prefix` 自动取，不再手填；正文图 **AES-128-CBC 解密**后播放 |
 | 3Hentai | 1.0.2 | 直连 | `3hentai.to`；详情页含全部页缩略图，去掉文件名里的 `t` 即全尺寸；**修复章节 key/value 写反** |
 | IMHentai | 1.0.1 | 直连 | `imhentai.to`；同上，图片在 `supercdn.site/galleries/<mid>/`；**修复章节 key/value 写反** |
@@ -101,6 +101,10 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.10/index.json
     Worker 对接口返回 `401 Unauthorized`（12 字节纯文本），看起来就像站点坏了。实测同一时刻：带旧 cookie → 401，
     `POST /__auth` 拿到新 cookie → 搜索页 200（52 条结果）。现在源会解析 cookie 里的过期时间，
     发现过期就用存着的密码重登；页面请求再兜一层「401 → 重登 → 重试一次」，密码失效才提示去源设置重新登录。
+13. **五个反代源统一补上 gate 过期处理（v1.7.11）**：nhentai / ehentai / hitomi / hentairead 与 hentaifox 是同一套门禁模板，
+    都存在「cookie 过期后不带密码重登、一路 401」的毛病。现在五个源都会解析 cookie 里的过期时间戳，
+    过期即视为未登录并自动重登；hentaifox、hentairead 之前连「Worker 访问密码」设置项都没有，这次一并补上
+    （nhentai / ehentai / hitomi 早就有）。设置的密码和「登录」时填的密码是同一份（`gatePwd`），任填一处都生效。
 
 ## 不可用的站
 

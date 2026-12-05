@@ -1,9 +1,9 @@
 [
-  { "name": "nhentai（自建反代）", "fileName": "nhentai.js", "key": "nhentai", "version": "1.1.4" },
-  { "name": "E-Hentai（自建反代）", "fileName": "ehentai.js", "key": "ehentai", "version": "1.2.3" },
-  { "name": "Hitomi（自建反代）", "fileName": "hitomi.js", "key": "hitomi", "version": "1.1.7" },
-  { "name": "Hentaifox（自建反代）", "fileName": "hentaifox.js", "key": "hentaifox", "version": "1.0.3" },
-  { "name": "HentaiRead（自建反代）", "fileName": "hentairead.js", "key": "hentairead", "version": "1.2.1" },
+  { "name": "nhentai（自建反代）", "fileName": "nhentai.js", "key": "nhentai", "version": "1.1.5" },
+  { "name": "E-Hentai（自建反代）", "fileName": "ehentai.js", "key": "ehentai", "version": "1.2.4" },
+  { "name": "Hitomi（自建反代）", "fileName": "hitomi.js", "key": "hitomi", "version": "1.1.8" },
+  { "name": "Hentaifox（自建反代）", "fileName": "hentaifox.js", "key": "hentaifox", "version": "1.0.4" },
+  { "name": "HentaiRead（自建反代）", "fileName": "hentairead.js", "key": "hentairead", "version": "1.2.2" },
   { "name": "漫蛙（直连）", "fileName": "manwa.v2.js", "key": "manwa", "version": "1.2.0" },
   { "name": "3Hentai（直连）", "fileName": "3hentai.js", "key": "threehentai", "version": "1.0.2" },
   { "name": "IMHentai（直连）", "fileName": "imhentai.js", "key": "imhentai", "version": "1.0.1" }

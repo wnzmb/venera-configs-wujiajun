@@ -7,12 +7,12 @@ class Nhentai extends ComicSource {
     // unique id of the source
     key = "nhentai"
 
-    version = "1.1.4"
+    version = "1.1.5"
 
     minAppVersion = "1.0.0"
 
     // update url
-    url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.7/nhentai.js"
+    url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.11/nhentai.js"
 
     baseUrl = "https://nhentai.wujiajun.ccwu.cc"
     apiBaseUrl = "https://nhentai.wujiajun.ccwu.cc/api/v2"
@@ -31,12 +31,21 @@ class Nhentai extends ComicSource {
     gatePassword = ""
     gateCookie = ""
 
+    // gate cookie 形如 "<过期时间戳>.<HMAC>"，Worker 过期后一律回 401
+    gateExpired(cookie) {
+        const m = /(\d{9,})\./.exec(String(cookie || ""))
+        if (!m) return true
+        return Number(m[1]) * 1000 <= Date.now() + 60 * 1000
+    }
+
     async ensureGateFromJar() {
         try {
             const cookies = await Network.getCookies(this.baseUrl)
             for (const c of cookies || []) {
                 if (c && c.name && c.name.endsWith("_gate") && c.value) {
-                    this.gateCookie = c.name + "=" + c.value
+                    const v = c.name + "=" + c.value
+                    if (this.gateExpired(v)) continue
+                    this.gateCookie = v
                     return
                 }
             }
@@ -63,7 +72,10 @@ class Nhentai extends ComicSource {
     }
 
     async ensureGate() {
-        if (this.gateCookie) return
+        if (this.gateCookie) {
+            if (!this.gateExpired(this.gateCookie)) return
+            this.gateCookie = ""
+        }
         await this.ensureGateFromJar()
         if (this.gateCookie) return
         const pwd = this.loadData("gatePwd")

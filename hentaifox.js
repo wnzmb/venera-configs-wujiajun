@@ -4,11 +4,11 @@ class Hentaifox extends ComicSource {
 
   key = "hentaifox"
 
-  version = "1.0.3"
+  version = "1.0.4"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.10/hentaifox.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.11/hentaifox.js"
 
   baseUrl = "https://hentaifox.wujiajun.ccwu.cc"
 
@@ -66,6 +66,7 @@ class Hentaifox extends ComicSource {
     await this.syncGateFromJar()
     if (this.gateCookie) return
     const pwd = this.loadData("gatePwd")
+      || (this.loadSetting && this.loadSetting("gatePassword"))
     if (pwd) {
       try {
         await this.loginGate(pwd)
@@ -80,6 +81,7 @@ class Hentaifox extends ComicSource {
     let res = await Network.get(url, {})
     if (res.status === 401 || res.status === 403) {
       const pwd = this.loadData("gatePwd")
+        || (this.loadSetting && this.loadSetting("gatePassword"))
       this.gateCookie = ""
       if (pwd) {
         try {
@@ -98,6 +100,14 @@ class Hentaifox extends ComicSource {
 
   imgHeaders() {
     return this.gateCookie ? { "Cookie": this.gateCookie } : {}
+  }
+
+  settings = {
+    gatePassword: {
+      title: "Worker 访问密码",
+      type: "input",
+      default: "",
+    },
   }
 
   account = {
