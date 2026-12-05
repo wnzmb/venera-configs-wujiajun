@@ -11,7 +11,7 @@
 Venera → 设置 → 漫画源 → 添加源仓库，填：
 
 ```
-https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.1/index.json
+https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.2/index.json
 ```
 
 > jsDelivr 对 `@main` 有缓存（最长 12 小时），所以用**版本 tag**。更新时会打新 tag。
@@ -27,7 +27,7 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.1/index.json
 | Hitomi | 1.1.4 | 反代 | CDN 走 `/cdn-proxy/<host>/…` |
 | Hentaifox | 1.0.0 | 反代 | 详情页含全部页图，页号可推导 |
 | HentaiRead | 1.2.0 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图 |
-| 漫蛙 | 1.0.4 | 直连 | manwarp 系列；图床 `mmwwccffiimmgg4.cc`；真实封面在 `data-original` |
+| 漫蛙 | 1.1.0 | 直连 | v2：首页分区 + 分类筛选（标签/性别向/地区/状态/排序）；图床 `mmwwccffiimmgg4.cc`；封面在 `data-original`、正文图 `data-r-src` |
 | 3Hentai | 1.0.1 | 直连 | `3hentai.to`；详情页含全部页缩略图，去掉文件名里的 `t` 即全尺寸 |
 | IMHentai | 1.0.0 | 直连 | `imhentai.to`；同上，图片在 `supercdn.site/galleries/<mid>/` |
 

@@ -8,7 +8,7 @@ class Manwa extends ComicSource {
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@main/manwa.v2.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.2/manwa.v2.js"
 
   settings = {
     domain: {
