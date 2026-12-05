@@ -4,33 +4,255 @@ class Manwa extends ComicSource {
 
   key = "manwa"
 
-  version = "1.1.1"
+  version = "1.2.0"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.3/manwa.v2.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.4/manwa.v2.js"
+
+  // 内置兜底线路：发布页拿不到候选时用它
+  static FALLBACK_DOMAINS = ["manwarp.cc", "manwarv.cc", "manwart.cc", "manwaro.cc"]
+
+  // 动态域名池，顺序就是界面里的 1/2/3/4
+  static domains = ["manwarp.cc", "manwarv.cc", "manwart.cc", "manwaro.cc"]
+
+  // 官方发布页 / 走失页，用来发现新域名
+  static PUBLISH_URL = "https://fuwbp.cc/mw666"
+  static MISSING_URL = "https://mwmissing1.cc/"
+
+  static UA =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+  // 正文图是 AES-128-CBC 加密的 webp，key 与 iv 相同
+  static AES_KEY = "my2ecret782ecret"
+
+  // 页面里的图床根（window.current_img_prefix），用来补全相对路径
+  imgBase = ""
 
   settings = {
-    domain: {
-      title: "域名（连不上就换一个）",
-      type: "select",
-      options: [
-        { value: "manwarp.cc" },
-        { value: "manwarv.cc" },
-        { value: "manwart.cc" },
-        { value: "manwaro.cc" },
-      ],
-      default: "manwarp.cc",
+    refreshDomains: {
+      title: "刷新域名列表",
+      type: "callback",
+      buttonText: "刷新",
+      callback: () => this.refreshDomains(true),
     },
-    imgHost: {
-      title: "图床域名（封面/正文图）",
-      type: "input",
-      default: "mmwwccffiimmgg4.cc",
+    refreshDomainsOnStart: {
+      title: "启动时自动刷新域名",
+      type: "switch",
+      default: true,
+    },
+    domain: {
+      title: "线路（1 优先，连不上换下一个）",
+      type: "select",
+      options: [{ value: "1" }, { value: "2" }, { value: "3" }, { value: "4" }],
+      default: "1",
     },
   }
 
+  async init() {
+    const cached = this.loadData("domains")
+    if (cached && cached.length) Manwa.domains = cached
+    if (this.loadSetting("refreshDomainsOnStart")) {
+      try {
+        await this.refreshDomains(false)
+      } catch (e) {}
+    }
+  }
+
   get baseUrl() {
-    return "https://" + this.loadSetting("domain")
+    const index = parseInt(this.loadSetting("domain") || "1") - 1
+    const host =
+      Manwa.domains[index] || Manwa.domains[0] || Manwa.FALLBACK_DOMAINS[0]
+    return "https://" + host
+  }
+
+  // ---------------- 域名自动刷新 ----------------
+
+  /** 发布页把候选域名 base64 塞在 atob('...') 里，解出来是 URL 数组 */
+  static b64decode(input) {
+    const chars =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    const text = String(input).replace(/=+$/, "")
+    let out = ""
+    let acc = 0
+    let bits = 0
+    for (let i = 0; i < text.length; i++) {
+      const v = chars.indexOf(text[i])
+      if (v < 0) continue
+      acc = (acc << 6) | v
+      bits += 6
+      if (bits >= 8) {
+        bits -= 8
+        out += String.fromCharCode((acc >> bits) & 0xff)
+      }
+    }
+    return out
+  }
+
+  static hostOf(url) {
+    const m = /^https?:\/\/([^/]+)/i.exec(String(url))
+    if (!m) return ""
+    return m[1].toLowerCase().replace(/^www\./, "")
+  }
+
+  /**
+   * 发布页 → 候选 → 逐个做内容校验 → 只留真站点。
+   * 不校验会被“域名停放”骗到：老域名 302 到 google 也返回 200。
+   */
+  async refreshDomains(showDialog) {
+    const headers = { "User-Agent": Manwa.UA }
+    const found = []
+    const notes = []
+
+    try {
+      const res = await Network.get(Manwa.PUBLISH_URL, headers)
+      if (res.status === 200) {
+        const reg = /atob\('([A-Za-z0-9+/=]+)'\)/g
+        let m
+        while ((m = reg.exec(res.body)) !== null) {
+          let list = null
+          try {
+            list = JSON.parse(Manwa.b64decode(m[1]))
+          } catch (e) {
+            continue
+          }
+          if (Array.isArray(list)) {
+            for (const item of list) {
+              const host = Manwa.hostOf(item)
+              if (host) found.push(host)
+            }
+          }
+        }
+        notes.push("发布页候选 " + found.length + " 个")
+      }
+    } catch (e) {
+      notes.push("发布页读取失败")
+    }
+
+    if (!found.length) {
+      try {
+        const res = await Network.get(Manwa.MISSING_URL, headers)
+        if (res.status === 200) {
+          const reg = /https?:\/\/([^/"'\s]+)/g
+          let m
+          while ((m = reg.exec(res.body)) !== null) {
+            const host = m[1].toLowerCase()
+            if (
+              host.indexOf("manwa") >= 0 ||
+              host.endsWith(".me") ||
+              host.endsWith(".cc")
+            ) {
+              found.push(host)
+            }
+          }
+          notes.push("走失页候选 " + found.length + " 个")
+        }
+      } catch (e) {
+        notes.push("走失页读取失败")
+      }
+    }
+
+    const candidates = []
+    for (const host of found) {
+      if (!host) continue
+      if (host.indexOf("fuwbp") >= 0 || host.indexOf("mwmissing") >= 0) continue
+      if (host.indexOf("cloudfront") >= 0 || host.indexOf("gmail") >= 0) continue
+      if (candidates.indexOf(host) < 0) candidates.push(host)
+    }
+
+    const valid = []
+    for (const host of candidates.slice(0, 8)) {
+      if (await this.pingHost(host)) valid.push(host)
+    }
+
+    let title = "域名列表已更新"
+    if (!valid.length) {
+      title = "没找到可用域名"
+      notes.push("全部候选不可用，保留内置线路")
+      if (showDialog) {
+        UI.showDialog(title, notes.join("\n"), [
+          { text: "知道了", callback: () => {} },
+        ])
+      }
+      return Manwa.domains
+    }
+
+    Manwa.domains = valid.slice(0, 4)
+    this.saveData("domains", Manwa.domains)
+
+    const lines = Manwa.domains.map((host, i) => i + 1 + ". " + host)
+    if (showDialog) {
+      UI.showDialog(title, lines.join("\n") + "\n\n" + notes.join("\n"), [
+        { text: "知道了", callback: () => {} },
+      ])
+    }
+    return Manwa.domains
+  }
+
+  /** 真站点校验：最终主机没跑偏、页面里有漫蛙标记，排除 google 停放页 */
+  async pingHost(host) {
+    try {
+      const res = await Network.get("https://" + host + "/", {
+        "User-Agent": Manwa.UA,
+      })
+      if (res.status !== 200) return false
+      const body = res.body || ""
+      if (body.length < 5000) return false
+      if (body.indexOf("<title>Google</title>") >= 0) return false
+      return body.indexOf("漫蛙") >= 0 || body.indexOf("/book/") >= 0
+    } catch (e) {
+      return false
+    }
+  }
+
+  // ---------------- 图片解密 ----------------
+
+  /**
+   * 正文图是 AES-128-CBC(webp)，key/iv 都是 my2ecret782ecret，带 PKCS7 填充。
+   * 已经是 RIFF 的直接放过（站点以后不加密也不会坏）。
+   */
+  decryptImage(buffer) {
+    try {
+      const view = new Uint8Array(buffer)
+      if (view.length < 16) return buffer
+      if (
+        view[0] === 0x52 &&
+        view[1] === 0x49 &&
+        view[2] === 0x46 &&
+        view[3] === 0x46
+      ) {
+        return buffer
+      }
+      const key = Convert.encodeUtf8(Manwa.AES_KEY)
+      const out = Convert.decryptAesCbc(buffer, key, key)
+      if (!out) return buffer
+      const plain = new Uint8Array(out)
+      if (plain.length < 12 || plain[0] !== 0x52) return buffer
+      // RIFF 头里写了真实长度，用它把可能的填充字节裁掉
+      const declared =
+        plain[4] | (plain[5] << 8) | (plain[6] << 16) | (plain[7] << 24)
+      const size = declared + 8
+      if (size > 0 && size <= plain.length && plain.length - size <= 16) {
+        return out.slice(0, size)
+      }
+      return out
+    } catch (e) {
+      return buffer
+    }
+  }
+
+  /** 记住页面里的图床根，供相对路径补全 */
+  rememberImgBase(html) {
+    const m = /window\.current_img_prefix\s*=\s*'([^']+)'/.exec(html)
+    if (m) {
+      this.imgBase = m[1].replace(/\/+$/, "")
+      return
+    }
+    const m2 = /https?:\/\/[^"'\s]*\/static\/upload[^"'\s]*/.exec(html)
+    if (m2) {
+      const origin = /^(https?:\/\/[^/]+)/.exec(m2[0])
+      if (origin) this.imgBase = origin[1]
+    }
   }
 
   // 分类标签 -> 站点 tag 参数（已实测有内容的标签）
@@ -76,9 +298,8 @@ class Manwa extends ComicSource {
     if (u.startsWith("//")) return "https:" + u
     if (u.startsWith("http")) return u
     // 相对路径是相对「图床」的：站点域 /static/... 是 404，图床域才有图
-    const host =
-      (this.loadSetting && this.loadSetting("imgHost")) || "mmwwccffiimmgg4.cc"
-    return "https://" + host + "/" + u.replace(/^\/+/, "")
+    const host = this.imgBase || this.baseUrl
+    return host.replace(/\/+$/, "") + "/" + u.replace(/^\/+/, "")
   }
 
   // 依次尝试几个属性，取第一个不是占位图的
@@ -105,6 +326,8 @@ class Manwa extends ComicSource {
   async getDoc(url) {
     const res = await Network.get(url, {})
     if (res.status !== 200) throw `Invalid status code: ${res.status}`
+    // 图床域名会随线路换，直接从页面里读，不再让用户手填
+    this.rememberImgBase(res.body || "")
     return new HtmlDocument(res.body)
   }
 
@@ -437,7 +660,7 @@ class Manwa extends ComicSource {
           img.attributes["src"] ||
           ""
         if (!real) continue
-        if (real.includes("/static/images/")) continue
+        if (real.includes("/static/images/") || real.includes("imagecover")) continue
         const abs = this.absUrl(real)
         if (!abs) continue
         const sort = parseInt(img.attributes["data-sort"] || "0") || 0
@@ -454,5 +677,14 @@ class Manwa extends ComicSource {
     },
 
     enableTagsTranslate: false,
+
+    // 正文图是密文，下载后先过 AES 再交给解码器
+    onImageLoad: (url, comicId, epId) => ({
+      url,
+      headers: {
+        Referer: this.baseUrl + "/",
+      },
+      onResponse: (buffer) => this.decryptImage(buffer),
+    }),
   }
 }
