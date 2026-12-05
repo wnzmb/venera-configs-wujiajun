@@ -11,7 +11,7 @@
 Venera → 设置 → 漫画源 → 添加源仓库，填：
 
 ```
-https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.11/index.json
+https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.12/index.json
 ```
 
 > jsDelivr 对 `@main` 有缓存（最长 12 小时），所以用**版本 tag**。更新时会打新 tag。
@@ -25,7 +25,7 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.11/index.json
 | nhentai | 1.1.5 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…`；**支持账号+密码登录**（gate cookie 过期自动重登）；阅读复用详情页 pages，429 时改走 HTML |
 | E-Hentai | 1.2.4 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…`；**支持密码门登录**（gate cookie 过期自动重登） |
 | Hitomi | 1.1.8 | 反代 | CDN 走 `/cdn-proxy/<host>/…`；**支持密码门登录**（gate cookie 过期自动重登）；页图统一取 **webp**（avif 大图在部分设备解码失败）；**支持 id 直达**（纯数字 id，或粘贴 `hitomi.la` / 反代域名的详情页链接） |
-| Hentaifox | 1.0.4 | 反代 | 详情页含全部页图，页号可推导；**支持密码门登录**（gate cookie 30 天到期后自动用存好的密码重登，源设置里也有「Worker 访问密码」输入框）；图片域名 `hentaifoxcd.com` 也走代理 |
+| Hentaifox | 1.0.5 | 反代 | **搜索走 `/search/?q=`**；详情页含全部页图，页号可推导；**支持密码门登录**（gate cookie 30 天到期后自动用存好的密码重登，源设置里也有「Worker 访问密码」输入框）；图片域名 `hentaifoxcd.com` 也走代理 |
 | HentaiRead | 1.2.2 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图；**支持密码门登录**（gate cookie 过期自动重登，源设置里也有「Worker 访问密码」输入框） |
 | 漫蛙 | 1.2.0 | 直连 | 首页分区 + 分类筛选；**域名列表自动刷新**（发布页 `fuwbp.cc/mw666` → 内容校验，可手动点刷新/启动刷新）；图床从页面 `current_img_prefix` 自动取，不再手填；正文图 **AES-128-CBC 解密**后播放 |
 | 3Hentai | 1.0.2 | 直连 | `3hentai.to`；详情页含全部页缩略图，去掉文件名里的 `t` 即全尺寸；**修复章节 key/value 写反** |
@@ -105,6 +105,10 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.11/index.json
     都存在「cookie 过期后不带密码重登、一路 401」的毛病。现在五个源都会解析 cookie 里的过期时间戳，
     过期即视为未登录并自动重登；hentaifox、hentairead 之前连「Worker 访问密码」设置项都没有，这次一并补上
     （nhentai / ehentai / hitomi 早就有）。设置的密码和「登录」时填的密码是同一份（`gatePwd`），任填一处都生效。
+14. **hentaifox 搜索一直返回首页（v1.7.12 修复）**：源里原来拼的是 `/?s=<kw>&page=N`，那是 WordPress 的搜索形式，
+    hentaifox 不认，直接吐首页（三个关键词返回的 HTML 全是同一份 46568 字节、52 个画廊，明显没搜索）。
+    正确的搜索入口是 `/search/?q=<kw>&page=N`：实测 `naruto` 返回 40 条、分页 `1..N` 正常，`page=2` 结果与第一页不同；
+    `搜 不存在的词` 返回 0 条。搜索页 DOM 与首页一致（`.thumb` + `h2.g_title a`），解析函数不用改。
 
 ## 不可用的站
 

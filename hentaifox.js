@@ -4,11 +4,11 @@ class Hentaifox extends ComicSource {
 
   key = "hentaifox"
 
-  version = "1.0.4"
+  version = "1.0.5"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.11/hentaifox.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.12/hentaifox.js"
 
   baseUrl = "https://hentaifox.wujiajun.ccwu.cc"
 
@@ -182,7 +182,8 @@ class Hentaifox extends ComicSource {
 
   search = {
     load: async (keyword, options, page) => {
-      const url = `${this.baseUrl}/?s=${encodeURIComponent(keyword)}&page=${page}`
+      // 注意：搜索必须走 /search/?q=，`/?s=` 只会返回首页（站点不是 WordPress，不认 ?s=）
+      const url = `${this.baseUrl}/search/?q=${encodeURIComponent(keyword)}&page=${page}`
       const res = await this.fetchHtml(url)
       if (res.status !== 200) throw `Invalid status code: ${res.status}`
       const doc = new HtmlDocument(res.body)
