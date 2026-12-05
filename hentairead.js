@@ -4,11 +4,11 @@ class HentaiRead extends ComicSource {
 
   key = "hentairead"
 
-  version = "1.2.0"
+  version = "1.2.1"
 
   minAppVersion = "1.4.0"
 
-  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.4.0/hentairead.js"
+  url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.6/hentairead.js"
 
   baseUrl = "https://hentairead.wujiajun.ccwu.cc"
 
@@ -16,18 +16,57 @@ class HentaiRead extends ComicSource {
   // 注意：必须用 GET —— Worker 会把 POST 的 body 吃掉，POST 会得到 400
   ajaxUrl = "https://hentairead.wujiajun.ccwu.cc/wp-admin/admin-ajax.php"
 
+  // ===== 自建 Worker 密码门 =====
+  // 登录：源详情 → 登录 → 「密码」栏填访问密码（账号栏留空或随便填）
+  // 成功后 gate cookie 进 App 的 cookie 罐，页面和图片请求都自动带上
   gateCookie = ""
 
-  async syncCookie() {
+  async syncGateFromJar() {
     try {
       const cookies = await Network.getCookies(this.baseUrl)
       for (const c of cookies || []) {
         if (c && c.name && c.name.endsWith("_gate") && c.value) {
           this.gateCookie = c.name + "=" + c.value
-          return
+          return this.gateCookie
         }
       }
     } catch (e) {}
+    return this.gateCookie
+  }
+
+  // POST /__auth：成功是 303 + Set-Cookie: <xx>_gate=…（App 的 cookie 罐会自己存一份）
+  async loginGate(password) {
+    const text = "p=" + encodeURIComponent(password) + "&next=%2F"
+    const headers = { "Content-Type": "application/x-www-form-urlencoded" }
+    const res = await Network.post(this.baseUrl + "/__auth", headers, text)
+    if (res.status === 401) throw "访问密码不对"
+    const h = res.headers || {}
+    let sc = h["set-cookie"] || h["Set-Cookie"] || ""
+    if (Array.isArray(sc)) sc = sc.join("\n")
+    const m = String(sc).match(/([A-Za-z0-9_]+_gate=[^;]+)/)
+    if (m) {
+      this.gateCookie = m[1]
+    } else {
+      await this.syncGateFromJar()
+    }
+    if (!this.gateCookie) throw "登录失败：没拿到 gate cookie"
+    return this.gateCookie
+  }
+
+  async ensureGate() {
+    if (this.gateCookie) return
+    await this.syncGateFromJar()
+    if (this.gateCookie) return
+    const pwd = this.loadData("gatePwd")
+    if (pwd) {
+      try {
+        await this.loginGate(pwd)
+      } catch (e) {}
+    }
+  }
+
+  async syncCookie() {
+    await this.ensureGate()
   }
 
   imgHeaders() {
@@ -35,12 +74,26 @@ class HentaiRead extends ComicSource {
   }
 
   account = {
+    // 密码门登录：Venera 只显示「账号 / 密码」两栏，密码填哪一栏都行
+    login: async (account, pwd) => {
+      const password = String(pwd || account || "").trim()
+      if (!password) throw "把访问密码填到「密码」栏"
+      await this.loginGate(password)
+      this.saveData("gatePwd", password)
+      return "ok"
+    },
+    // 兜底：网页登录（密码页直接 POST，绕过 Network.post）
     loginWithWebview: {
       url: "https://hentairead.wujiajun.ccwu.cc/__auth",
       checkStatus: (url, title) => !url.includes("__auth"),
       onLoginSuccess: async () => {
-        await this.syncCookie()
+        await this.syncGateFromJar()
       },
+    },
+    logout: () => {
+      this.gateCookie = ""
+      this.deleteData("gatePwd")
+      Network.deleteCookies(this.baseUrl)
     },
   }
 

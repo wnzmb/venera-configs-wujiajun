@@ -11,7 +11,7 @@
 Venera → 设置 → 漫画源 → 添加源仓库，填：
 
 ```
-https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.5/index.json
+https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.6/index.json
 ```
 
 > jsDelivr 对 `@main` 有缓存（最长 12 小时），所以用**版本 tag**。更新时会打新 tag。
@@ -22,20 +22,23 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.5/index.json
 
 | 源 | 版本 | 类型 | 说明 |
 |---|---|---|---|
-| nhentai | 1.1.2 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…` |
-| E-Hentai | 1.2.2 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…` |
-| Hitomi | 1.1.4 | 反代 | CDN 走 `/cdn-proxy/<host>/…` |
-| Hentaifox | 1.0.1 | 反代 | 详情页含全部页图，页号可推导；**修复章节 key/value 写反导致读图 404** |
-| HentaiRead | 1.2.0 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图 |
+| nhentai | 1.1.3 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…`；**支持账号+密码登录** |
+| E-Hentai | 1.2.3 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…`；**支持密码门登录** |
+| Hitomi | 1.1.5 | 反代 | CDN 走 `/cdn-proxy/<host>/…`；**支持密码门登录** |
+| Hentaifox | 1.0.2 | 反代 | 详情页含全部页图，页号可推导；**支持密码门登录**；图片域名 `hentaifoxcd.com` 也走代理 |
+| HentaiRead | 1.2.1 | 反代 | 搜索走站点 `quick_search` AJAX（**GET**）；详情页含全部页图；**支持密码门登录** |
 | 漫蛙 | 1.2.0 | 直连 | 首页分区 + 分类筛选；**域名列表自动刷新**（发布页 `fuwbp.cc/mw666` → 内容校验，可手动点刷新/启动刷新）；图床从页面 `current_img_prefix` 自动取，不再手填；正文图 **AES-128-CBC 解密**后播放 |
 | 3Hentai | 1.0.2 | 直连 | `3hentai.to`；详情页含全部页缩略图，去掉文件名里的 `t` 即全尺寸；**修复章节 key/value 写反** |
 | IMHentai | 1.0.1 | 直连 | `imhentai.to`；同上，图片在 `supercdn.site/galleries/<mid>/`；**修复章节 key/value 写反** |
 
 ## 登录（前 5 个反代源，一次性）
 
-Venera 的 `Network.post` 传不了二进制 body，源里的自动登录会 401。正确姿势是**网页登录**：
+源详情 → **登录** → 弹出「账号 / 密码」两栏：
 
-源详情 → **登录** → 弹出的就是 Worker 密码页 → 输密码提交。
+- **密码栏**填下表的访问密码，**账号栏留空或随便填**（源取 `pwd || account`）
+- 登录成功后 App 的 cookie 罐会存下 `<xx>_gate`，页面和图片请求都自动带上，有效期 30 天
+- 密码存在源本地数据里（`gatePwd`），过期后 App 会自动重登；换密码就「登出」再登录
+- 登录页底部还有一个 **Login with webview**，是兜底方案（在 Worker 密码页里提交）
 
 | 源 | 密码 |
 |---|---|
@@ -45,12 +48,16 @@ Venera 的 `Network.post` 传不了二进制 body，源里的自动登录会 401
 | Hentaifox | `hentaifox363924@+0` |
 | HentaiRead | `hentairead363924@+0` |
 
-（密码没写进仓库，公开仓库不暴露。要改就看各文件的 `gatePassword` 设置项默认值。）
-
 ## 实现要点 / 踩过的坑
 
 1. **UA**：`cf_clearance` 绑定 UA，抓取必须用 WebView 的真实 UA，否则 CF 403。
-2. **密码门**：`/__auth` 只能 POST，而 Venera 的 POST body 传不进去 → 只能网页登录。
+2. **密码门**：`/__auth` 只收 urlencoded 表单。源里用 `account.login()` 发 `p=<密码>&next=%2F`，
+   成功返回 303 + `Set-Cookie: <xx>_gate=…`；cookie 名各站不同（`nh_gate` / `eh_gate` / `hm_gate` /
+   `hf_gate` / `hr_gate`），统一按后缀 `_gate` 匹配。
+   > 早期版本只实现了 `loginWithWebview`，网页登录成功后 App 会把 `data["account"]` 写成字符串 `'ok'`，
+   > 此时 `isLogged == true`，源详情页**既没有「登录」也没有「重新登录」**（`Re-login` 只对 List 型账号显示），
+   > cookie 一过期就彻底卡死。所以五个源现在都实现了 `account.login`，账号数据是 `[账号, 密码]`，
+   > 过期能一键重登。
 3. **图片也要 Cookie**：Worker 的 `/vd/`、`/cdn-proxy/` 也走密码门，图片请求不带 Cookie 就是 401。
 4. **POST body 不会被 Worker 丢**（2026-11-01 已修）：实测 Worker 会把 body 原样转发；之前的 400 是
    hentairead 的 Worker 漏转发 `Content-Type`（WordPress 靠它填 `$_POST`）＋密码门 `formData()` 不认没有

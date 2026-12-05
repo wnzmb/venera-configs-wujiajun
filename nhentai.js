@@ -7,12 +7,12 @@ class Nhentai extends ComicSource {
     // unique id of the source
     key = "nhentai"
 
-    version = "1.1.2"
+    version = "1.1.3"
 
     minAppVersion = "1.0.0"
 
     // update url
-    url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@main/nhentai.js"
+    url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.6/nhentai.js"
 
     baseUrl = "https://nhentai.wujiajun.ccwu.cc"
     apiBaseUrl = "https://nhentai.wujiajun.ccwu.cc/api/v2"
@@ -38,35 +38,36 @@ class Nhentai extends ComicSource {
         } catch (e) {}
     }
 
+    // POST /__auth：成功是 303 + Set-Cookie: <xx>_gate=…（App 的 cookie 罐会自己存一份）
+    async loginGate(pwd) {
+        const text = "p=" + encodeURIComponent(pwd) + "&next=%2F"
+        const headers = { "Content-Type": "application/x-www-form-urlencoded" }
+        const res = await Network.post(this.baseUrl + "/__auth", headers, text)
+        if (res.status === 401) throw "访问密码不对"
+        const h = res.headers || {}
+        let sc = h["set-cookie"] || h["Set-Cookie"] || ""
+        if (Array.isArray(sc)) sc = sc.join("\n")
+        const m = String(sc).match(/([A-Za-z0-9_]+_gate=[^;]+)/)
+        if (m) {
+            this.gateCookie = m[1]
+        } else {
+            await this.ensureGateFromJar()
+        }
+        if (!this.gateCookie) throw "登录失败：没拿到 gate cookie"
+        return this.gateCookie
+    }
+
     async ensureGate() {
         if (this.gateCookie) return
-        const pwd = (this.loadSetting && this.loadSetting("gatePassword")) || this.gatePassword
+        await this.ensureGateFromJar()
+        if (this.gateCookie) return
+        const pwd = this.loadData("gatePwd")
+            || (this.loadSetting && this.loadSetting("gatePassword"))
+            || this.gatePassword
         if (!pwd) return   // 没填密码就不登录，Worker 会返回登录页
-        const text = "p=" + encodeURIComponent(pwd) + "&next=%2F"
-        // Venera 的 Network.post 文档要求 body 是 ArrayBuffer；
-        // 传普通字符串在某些版本上会变成空 body（Worker 就回 401），所以三种形式都试一遍
-        let bytes = null
         try {
-            const arr = []
-            for (let i = 0; i < text.length; i++) arr.push(text.charCodeAt(i))
-            bytes = new Uint8Array(arr)
-        } catch (e) { bytes = null }
-        const payloads = bytes ? [bytes, bytes.buffer, text] : [text]
-        const headers = { "Content-Type": "application/x-www-form-urlencoded" }
-        for (let i = 0; i < payloads.length; i++) {
-            try {
-                const res = await Network.post(this.baseUrl + "/__auth", headers, payloads[i])
-                if (res.status === 401) continue
-                const h = res.headers || {}
-                let sc = h["set-cookie"] || h["Set-Cookie"] || ""
-                if (Array.isArray(sc)) sc = sc.join("; ")
-                const m = sc.match(/([A-Za-z0-9_]+_gate=[^;]+)/)
-                if (m) {
-                    this.gateCookie = m[1]
-                    return
-                }
-            } catch (e) {}
-        }
+            await this.loginGate(pwd)
+        } catch (e) {}
     }
 
     cookieHeader() {
@@ -94,10 +95,20 @@ class Nhentai extends ComicSource {
 
     // [Optional] account related
     account = {
+        // 密码门登录：Venera 只显示「账号 / 密码」两栏，密码填哪一栏都行
+        login: async (account, pwd) => {
+            const password = String(pwd || account || "").trim()
+            if (!password) throw "把访问密码填到「密码」栏"
+            await this.loginGate(password)
+            this.saveData("gatePwd", password)
+            return "ok"
+        },
+
         loginWithWebview: {
             url: "https://nhentai.wujiajun.ccwu.cc/__auth",
             checkStatus: (url, title) => !url.includes("__auth"),
             onLoginSuccess: async () => {
+                await this.ensureGateFromJar()
                 await this.persistAuthFromCookies()
             },
         },
@@ -106,7 +117,9 @@ class Nhentai extends ComicSource {
          * logout function, clear account related data
          */
         logout: () => {
-            Network.deleteCookies('https://nhentai.net')
+            this.gateCookie = ""
+            this.deleteData("gatePwd")
+            Network.deleteCookies(this.baseUrl)
             this.deleteData("accessToken")
         },
 
