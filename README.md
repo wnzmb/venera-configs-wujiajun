@@ -11,7 +11,7 @@
 Venera → 设置 → 漫画源 → 添加源仓库，填：
 
 ```
-https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.6/index.json
+https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.7/index.json
 ```
 
 > jsDelivr 对 `@main` 有缓存（最长 12 小时），所以用**版本 tag**。更新时会打新 tag。
@@ -22,7 +22,7 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.6/index.json
 
 | 源 | 版本 | 类型 | 说明 |
 |---|---|---|---|
-| nhentai | 1.1.3 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…`；**支持账号+密码登录** |
+| nhentai | 1.1.4 | 反代 | `/api/v2/*`；图片 `/i/…`、缩略图 `/t/…`；**支持账号+密码登录**；阅读复用详情页 pages，429 时改走 HTML |
 | E-Hentai | 1.2.3 | 反代 | API `/api-host/api.php`；图片 `/hath/…`、静态 `/ehgt/…`；**支持密码门登录** |
 | Hitomi | 1.1.5 | 反代 | CDN 走 `/cdn-proxy/<host>/…`；**支持密码门登录** |
 | Hentaifox | 1.0.2 | 反代 | 详情页含全部页图，页号可推导；**支持密码门登录**；图片域名 `hentaifoxcd.com` 也走代理 |
@@ -76,6 +76,12 @@ https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.6/index.json
    不是 value。写成 `{ "全一话": "/d/123/" }` 会让阅读器去请求 `https://3hentai.to全一话`（URL 里直接是中文，
    报 `RhttpConnectionException`）。正确写法是 `{ "/d/123/": "全一话" }`，显示名放 value。
    3hentai / imhentai / hentaifox 三个源此前都写反了，v1.7.5 一起修。
+9. **nhentai 的 429 不是你的问题**：API 头上带 `x-ratelimit-limit: 20`，按**上游看到的出口 IP** 每分钟 20 次；
+   Cloudflare Worker 的出口 IP 是整段共享的，所以经常一上手就 `remaining: 0`，`retry-after: 60`。
+   表现为：详情能开（HTML 兜底），一点「阅读」就 `Invalid Status Code: 429`，过一会儿重试又正常。
+   对策：① 阅读时**复用详情页已拿到的 `pages`**（内存缓存 10 分钟），正常情况下点进阅读不再打接口；
+   ② 429 时退到 `/g/<id>/` 页面，从内嵌 SvelteKit 数据里抠 `pages`；③ Worker 侧对 429 连试 3 次换出口。
+   **图片（`/i/`、`/t/`）不受这个限制**，实测 30 并发全 200。
 
 ## 不可用的站
 

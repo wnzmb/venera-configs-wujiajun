@@ -7,12 +7,12 @@ class Nhentai extends ComicSource {
     // unique id of the source
     key = "nhentai"
 
-    version = "1.1.3"
+    version = "1.1.4"
 
     minAppVersion = "1.0.0"
 
     // update url
-    url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.6/nhentai.js"
+    url = "https://cdn.jsdelivr.net/gh/wnzmb/venera-configs-wujiajun@v1.7.7/nhentai.js"
 
     baseUrl = "https://nhentai.wujiajun.ccwu.cc"
     apiBaseUrl = "https://nhentai.wujiajun.ccwu.cc/api/v2"
@@ -20,6 +20,11 @@ class Nhentai extends ComicSource {
     thumbServer = "https://nhentai.wujiajun.ccwu.cc/t"
     apiUserAgent = "Venera/1.0 (+https://github.com/venera-app/venera)"
     tagIdCache = {};
+
+    // nhentai 的 API 限流很凶（x-ratelimit-limit: 20，按分钟计，而且 Worker 出口 IP 是和别人共享的），
+    // 详情页已经拿到过 pages，阅读时不必再请求一次；这里内存缓存 10 分钟。
+    pagesCache = {};
+    pagesCacheTTL = 10 * 60 * 1000;
 
     // ===== 自建 Worker =====
     // Worker 有密码门，先 POST /__auth 拿 gate cookie，图片请求也要带
@@ -205,8 +210,28 @@ class Nhentai extends ComicSource {
         }
     }
 
-    toAbsoluteMediaUrl(path, isThumb = false) {
-        if (!path) {
+    /**
+     * 兜底：从 /g/<id>/ 页面内嵌的 SvelteKit 数据里抠 pages（API 429 时用）
+     * 数据形如 {"number":1,"path":"galleries/2006204/1.jpg",...}
+     */
+    async loadPagesFromHtml(comicId) {
+        const res = await Network.get(`${this.baseUrl}/g/${comicId}/`, {})
+        if (res.status !== 200) return []
+        const re = /\\?"number\\?":(\d+),\\?"path\\?":\\?"(galleries\/[^"\\]+)\\?"/g
+        const seen = {}
+        const list = []
+        let m
+        while ((m = re.exec(res.body)) !== null) {
+            const path = m[2]
+            if (seen[path]) continue
+            seen[path] = 1
+            list.push({ n: parseInt(m[1]), path: path })
+        }
+        list.sort((a, b) => a.n - b.n)
+        return list.map(it => this.toAbsoluteMediaUrl(it.path, false))
+    }
+
+    toAbsoluteMediaUrl(path, isThumb = false) {        if (!path) {
             return path
         }
         if (path.startsWith("http")) {
@@ -921,6 +946,10 @@ class Nhentai extends ComicSource {
                 let thumbnails = (data.pages || [])
                     .map(p => this.toAbsoluteMediaUrl(p.thumbnail, true))
                     .filter(Boolean)
+                // 顺手把 pages 存下来，阅读页直接复用，省一次 API 调用（429 就是这么踩到的）
+                if (Array.isArray(data.pages) && data.pages.length) {
+                    this.pagesCache[String(id)] = { at: Date.now(), pages: data.pages }
+                }
                 if (thumbnails.length === 0) {
                     let pagesRes = await this.sendAuthRequest(
                         "GET",
@@ -1032,16 +1061,39 @@ class Nhentai extends ComicSource {
         loadEp: async (comicId, epId) => {
             comicId = this.normalizeComicId(comicId)
 
+            // 1) 先用详情页拿到的 pages 缓存，避免又打一次限流接口
+            const cached = this.pagesCache[String(comicId)]
+            if (cached && Date.now() - cached.at < this.pagesCacheTTL) {
+                const images = cached.pages.map(p => this.toAbsoluteMediaUrl(p.path, false))
+                if (images.length > 0) return { images: images }
+            }
+
             let apiRes = await this.sendAuthRequest(
                 "GET",
                 `${this.apiBaseUrl}/galleries/${comicId}`,
             )
+            // 429 是出口 IP 共享导致的，隔一会儿换个出口常常就好了：重试一次
+            if (apiRes.status === 429) {
+                await new Promise(resolve => setTimeout(resolve, 1200))
+                apiRes = await this.sendAuthRequest(
+                    "GET",
+                    `${this.apiBaseUrl}/galleries/${comicId}`,
+                )
+            }
             if (apiRes.status === 200) {
                 let apiData = JSON.parse(apiRes.body)
+                if (Array.isArray(apiData.pages) && apiData.pages.length) {
+                    this.pagesCache[String(comicId)] = { at: Date.now(), pages: apiData.pages }
+                }
                 let images = (apiData.pages || []).map(p => this.toAbsoluteMediaUrl(p.path, false))
                 if (images.length > 0) {
                     return { images: images }
                 }
+            } else if (apiRes.status === 429) {
+                // 接口被限流：退到详情页 HTML，SvelteKit 的数据里内嵌了完整 pages
+                const images = await this.loadPagesFromHtml(comicId)
+                if (images.length > 0) return { images: images }
+                throw "nhentai 接口限流（20 次/分钟，出口 IP 共享），等几秒再点重试"
             } else {
                 throw "Invalid Status Code: " + apiRes.status
             }
